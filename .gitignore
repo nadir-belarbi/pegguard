@@ -1,0 +1,9 @@
+.env
+.pegguard-wallets.json
+node_modules/
+dist/
+target/
+.tmp-clean/
+.tmp-clean-check/
+.tmp-oz/
+*.log
