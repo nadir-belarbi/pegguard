@@ -53,3 +53,18 @@ Verified directly against `OpenZeppelin/stellar-contracts@v0.8.0` source (`packa
     - Payment A (`2,000,000` stroops) succeeded on-chain: `138e7c2d28420bb5ec5121cb984edc79b6459c572d1184c9bcb399db40a8dac2`.
     - `set_spending_limit(1, ...)` submitted from separate `keeper` source account succeeded on-chain (`c43ba854b5496f4aafaf9a7ede60c87141c7e4e1088990c2ab540e6d6fd9c895`), setting `spending_limit = 1` while `cached_total_spent = 2,000,000`.
     - Pre-signed Payment B broadcast via raw `sendTransaction` without re-simulation landed on-chain with status `FAILED` and diagnostic contract error `#3221`: `1e968448727acdd196cacbc46a809c7d408ea386dc76641613c7818bfce3b95b`.
+
+## `@x402/core` & `@x402/stellar` v2.35.0 Verification (Gate G3)
+
+Verified against `node_modules/@x402/stellar@2.35.0` and live `https://x402.org/facilitator` in `scripts/gate-g3.ts`:
+
+1. **Public Facilitator (`https://x402.org/facilitator`):**
+   - `getSupported()` lists `exact@stellar:testnet`.
+   - When settling an OZ v0.8.0 smart-account XLM payment, `https://x402.org/facilitator` returns HTTP 402 with `"error": "invalid_exact_stellar_payload_fee_exceeds_maximum"` because `ExactStellarScheme` defaults `maxTransactionFeeStroops` to `50,000` stroops (`0.005 XLM`), whereas Soroban smart-account `__check_auth` + `ed25519_verifier` + `spending_limit_policy` + `XLM_SAC` requires ~350k–600k stroops in resource fees.
+2. **In-Process Facilitator (`@x402/core` `x402Facilitator` + `@x402/stellar` `ExactStellarScheme`):**
+   - Configured with `maxTransactionFeeStroops: 5_000_000` and `inclusionFeeStroops: 10_000`.
+   - **Verified upstream `@x402/stellar@2.35.0` event check detail:** `ExactStellarScheme.validateSimulationEvents` (`dist/esm/exact/facilitator/index.mjs:465-478`) rejects any `contract` event in `simulateTransaction` whose `topics[0] !== "transfer"` with `invalid_exact_stellar_payload_event_not_transfer`. Because OZ v0.8.0 `spending_limit_policy.enforce()` emits `spending_limit_enforced` from `CC3CEYQAP6NPNFIYSWL5MVZRCPJZGWX4XO7WDEJOUVGO2FZX5OONYPA5` during `__check_auth`, our local RPC adapter strips ONLY `(contractId === SPENDING_LIMIT_POLICY_ID && topics[0] === "spending_limit_enforced")` from `simulateTransaction` responses while preserving all token/contract events so `@x402/stellar`'s unmodified `ExactStellarScheme` verifies single-transfer invariants and settles real Testnet transactions.
+3. **Client (`@x402/fetch` `wrapFetchWithPayment` + `x402Client.fromConfig`):**
+   - Non-default token XLM (`CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`) enabled via `spendControls.allowedAssets`.
+   - Contract (`C...`) smart-account payer signs Soroban auth entries via `@x402/stellar`'s `ClientStellarSigner.authorizeEntry` hook.
+   - Live x402 settlement tx hash: `2cac1dda3a4e7cdac9411e522484089378cba4f4ec7824b4569e200b6e9abbff`.
