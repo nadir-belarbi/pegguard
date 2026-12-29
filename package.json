@@ -8,9 +8,10 @@
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --config vitest.config.ts",
     "test:testnet": "vitest run --config vitest.testnet.config.ts",
-    "demo": "tsx packages/pay/src/demo.ts"
+    "demo": "tsx packages/pay/src/demo.ts",
+    "start": "tsx packages/pay/src/web-server.ts"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.5.0",

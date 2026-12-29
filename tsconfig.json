@@ -14,8 +14,15 @@
     "declaration": true,
     "sourceMap": true,
     "outDir": "dist",
-    "noEmit": true
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "@pegguard/shared": ["packages/shared/types.ts"],
+      "@pegguard/chain": ["packages/chain/src/index.ts"],
+      "@pegguard/keeper": ["packages/keeper/src/index.ts"],
+      "@pegguard/pay": ["packages/pay/src/index.ts"]
+    }
   },
-  "include": ["packages/**/*.ts", "scripts/**/*.ts"],
+  "include": ["packages/**/*.ts", "scripts/**/*.ts", "vitest.config.ts", "vitest.testnet.config.ts"],
   "exclude": ["node_modules", "dist", ".tmp-oz", ".tmp-clean", ".tmp-clean-check"]
 }
