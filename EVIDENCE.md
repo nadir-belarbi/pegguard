@@ -1,0 +1,31 @@
+# PegGuard On-Chain Evidence (Stellar Testnet)
+
+All transactions and contracts below were executed live on Stellar Testnet (`Test SDF Network ; September 2015`, `https://soroban-testnet.stellar.org`).
+
+## Pre-Deployed Reference Contracts
+
+| Role | Contract ID | Explorer |
+|---|---|---|
+| Ed25519 Verifier (OZ v0.8.0) | `CAAVTMCBXEIBPR64EAASKFXERVPYFZA2JYP5A3BG6PESWEFUJX5IHKN4` | https://stellar.expert/explorer/testnet/contract/CAAVTMCBXEIBPR64EAASKFXERVPYFZA2JYP5A3BG6PESWEFUJX5IHKN4 |
+| Spending-Limit Policy (OZ v0.8.0) | `CC3CEYQAP6NPNFIYSWL5MVZRCPJZGWX4XO7WDEJOUVGO2FZX5OONYPA5` | https://stellar.expert/explorer/testnet/contract/CC3CEYQAP6NPNFIYSWL5MVZRCPJZGWX4XO7WDEJOUVGO2FZX5OONYPA5 |
+| Native XLM SAC | `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC` | https://stellar.expert/explorer/testnet/contract/CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC |
+| Reflector CEX/DEX Oracle (Primary) | `CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63` | https://stellar.expert/explorer/testnet/contract/CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63 |
+| Reflector Stellar DEX Oracle (Fallback) | `CAVLP5DH2GJPZMVO7IJY4CVOD5MWEFTJFVPD2YY2FQXOQHRGHK4D6HLP` | https://stellar.expert/explorer/testnet/contract/CAVLP5DH2GJPZMVO7IJY4CVOD5MWEFTJFVPD2YY2FQXOQHRGHK4D6HLP |
+
+## Gate G1 — Smart Account Deployment & Scoped Rules
+
+- **Smart Account Contract ID:** `CCKPKNOIQ7VGY4VGGAN6BRDPBJFCKYDIH2NYILZP2J5THJ65DMWZMCQS` (https://stellar.expert/explorer/testnet/contract/CCKPKNOIQ7VGY4VGGAN6BRDPBJFCKYDIH2NYILZP2J5THJ65DMWZMCQS)
+- **Public Keys (3 separate roles + fee/merchant/facilitator):**
+  - `owner`: `GAYSVKCDB5KP3KTEM55WRIDWEQO4WA77NFMB5M7DFWIO55PKSOTLSL4Y` (Rule 0: `Default`)
+  - `agent`: `GAV477QAAHFBNB2IKC2DDCVM4VLSDDHFI4QKPN5MDKMYRYU23W3RVCWU` (Rule 1: `CallContract(XLM_SAC)` + `spending_limit` policy `10,000,000` stroops / `17,280` ledgers)
+  - `keeper`: `GAGQ262DHQHD4GZOHDT7OHS7O66EWSBE7JUE5FRBRFUWQL53V3JKIB5V` (Rule 2: `CallContract(SPENDING_LIMIT_POLICY)` only)
+  - `fee`: `GCVJ6CCRD6BF7ETGOWMQITPUEMCK53UJOMC4JPP7BKOVXHIBIUNEYGHE`
+  - `merchant`: `GAH4D46ACPU5RBGZHL7H4LC7D2QN4IHSZ7J6MGIGON4G5X7Q6ALZRV5E`
+  - `facilitator`: `GCHGGCJJKC45Z3DHDP7CM2MUQZG4CA4WYFR7IJEOL6LY5UOXVA7YTUGG`
+
+| Step | Status | Tx Hash | Stellar Expert Link |
+|---|---|---|---|
+| Deploy OZ v0.8.0 Smart Account (Rule 0: owner) | `SUCCESS` | `416d0e501d8739e90e08a39faa4a7388d57f1f209d1e1caf201d3bcd13198675` | https://stellar.expert/explorer/testnet/tx/416d0e501d8739e90e08a39faa4a7388d57f1f209d1e1caf201d3bcd13198675 |
+| Add Rule 1 (`agent-xlm` + `spending_limit` = 1 XLM) | `SUCCESS` | `2cd5ee9418875bfc28f1a6a401aa4e327fcdee40501f64d781a7a2b6b3dee14b` | https://stellar.expert/explorer/testnet/tx/2cd5ee9418875bfc28f1a6a401aa4e327fcdee40501f64d781a7a2b6b3dee14b |
+| Add Rule 2 (`keeper-limit` scoped to policy only) | `SUCCESS` | `64459bc4f5efded72e3d7a53301ab5c3bb3e46c40c8d89ac3ff68d837879e47f` | https://stellar.expert/explorer/testnet/tx/64459bc4f5efded72e3d7a53301ab5c3bb3e46c40c8d89ac3ff68d837879e47f |
+| Fund Smart Account with 50 XLM | `SUCCESS` | `3d43dd7eee5d294c832c007fe5c66f32f5588937dfe84f1a60ad0cd8fd1910b9` | https://stellar.expert/explorer/testnet/tx/3d43dd7eee5d294c832c007fe5c66f32f5588937dfe84f1a60ad0cd8fd1910b9 |
