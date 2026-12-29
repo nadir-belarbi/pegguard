@@ -1,6 +1,7 @@
 import express from 'express';
 import type { Server } from 'node:http';
 import { Address, humanizeEvents, nativeToScVal, xdr } from '@stellar/stellar-sdk';
+import type { Network } from '@x402/core/types';
 import { x402Facilitator } from '@x402/core/facilitator';
 import {
   HTTPFacilitatorClient,
@@ -317,7 +318,13 @@ async function main(): Promise<void> {
       const inProcessClient: FacilitatorClient = {
         verify: (payload, requirements) => inProcessFacilitator.verify(payload, requirements),
         settle: (payload, requirements) => inProcessFacilitator.settle(payload, requirements),
-        getSupported: async () => inProcessFacilitator.getSupported(),
+        getSupported: async () => {
+          const sup = inProcessFacilitator.getSupported();
+          return {
+            ...sup,
+            kinds: sup.kinds.map((k) => ({ ...k, network: k.network as Network })),
+          };
+        },
       };
 
       roundtrip = await runX402Roundtrip(

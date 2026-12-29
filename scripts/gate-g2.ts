@@ -124,7 +124,7 @@ async function main(): Promise<void> {
     60,
   );
   console.log(
-    `[G2] Pre-signed Payment B while allowed (source=${wallets.fee.publicKey()}, seq=${paymentBTx.sequence}, hash=${paymentBTx.hash().toString('hex')})`,
+    `[G2] Pre-signed Payment B while allowed (source=${wallets.fee.publicKey()}, seq=${paymentBTx.sequence}, hash=${Buffer.from(paymentBTx.hash()).toString('hex')})`,
   );
 
   // 3. Submit limit-lowering tx to 1 stroop from SEPARATE `keeper` source account (avoiding tx_bad_seq)
