@@ -48,3 +48,8 @@ Verified directly against `OpenZeppelin/stellar-contracts@v0.8.0` source (`packa
   - `#3226`: `LessThanZero`
   - `#3227`: `OnlyCallContractAllowed`
 - **Minimum limit accepted on halt:** `1` stroop (`set_spending_limit` rejects `<= 0` with `#3222`, and explicitly permits lowering `spending_limit` below `cached_total_spent` so subsequent non-zero transfers fail with `#3221`; zero-amount transfers are explicitly permitted by the policy).
+  - **On-chain verification in Gate G2 (`scripts/gate-g2.ts`):**
+    - `set_spending_limit(0, ...)` rejected on Testnet RPC simulation with `HostError: Error(Contract, #3222)`.
+    - Payment A (`2,000,000` stroops) succeeded on-chain: `138e7c2d28420bb5ec5121cb984edc79b6459c572d1184c9bcb399db40a8dac2`.
+    - `set_spending_limit(1, ...)` submitted from separate `keeper` source account succeeded on-chain (`c43ba854b5496f4aafaf9a7ede60c87141c7e4e1088990c2ab540e6d6fd9c895`), setting `spending_limit = 1` while `cached_total_spent = 2,000,000`.
+    - Pre-signed Payment B broadcast via raw `sendTransaction` without re-simulation landed on-chain with status `FAILED` and diagnostic contract error `#3221`: `1e968448727acdd196cacbc46a809c7d408ea386dc76641613c7818bfce3b95b`.

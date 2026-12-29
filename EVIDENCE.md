@@ -29,3 +29,14 @@ All transactions and contracts below were executed live on Stellar Testnet (`Tes
 | Add Rule 1 (`agent-xlm` + `spending_limit` = 1 XLM) | `SUCCESS` | `2cd5ee9418875bfc28f1a6a401aa4e327fcdee40501f64d781a7a2b6b3dee14b` | https://stellar.expert/explorer/testnet/tx/2cd5ee9418875bfc28f1a6a401aa4e327fcdee40501f64d781a7a2b6b3dee14b |
 | Add Rule 2 (`keeper-limit` scoped to policy only) | `SUCCESS` | `64459bc4f5efded72e3d7a53301ab5c3bb3e46c40c8d89ac3ff68d837879e47f` | https://stellar.expert/explorer/testnet/tx/64459bc4f5efded72e3d7a53301ab5c3bb3e46c40c8d89ac3ff68d837879e47f |
 | Fund Smart Account with 50 XLM | `SUCCESS` | `3d43dd7eee5d294c832c007fe5c66f32f5588937dfe84f1a60ad0cd8fd1910b9` | https://stellar.expert/explorer/testnet/tx/3d43dd7eee5d294c832c007fe5c66f32f5588937dfe84f1a60ad0cd8fd1910b9 |
+
+## Gate G2 — Allowed Payment, Pre-Signed Payment B, Keeper Halt & On-Chain `#3221`
+
+- **Smart Account:** `CCKPKNOIQ7VGY4VGGAN6BRDPBJFCKYDIH2NYILZP2J5THJ65DMWZMCQS`
+- **Minimum Limit Verification:** `set_spending_limit(0)` rejected with `HostError: Error(Contract, #3222)`; `set_spending_limit(1)` (1 stroop) accepted even when `cached_total_spent = 2,000,000` stroops.
+
+| Step | Source Account | On-Chain Status | Tx Hash | Stellar Expert Link |
+|---|---|---|---|---|
+| Payment A (`2,000,000` stroops = 0.2 XLM to merchant) | `fee` (auth: `agent` Rule 1) | `SUCCESS` | `138e7c2d28420bb5ec5121cb984edc79b6459c572d1184c9bcb399db40a8dac2` | https://stellar.expert/explorer/testnet/tx/138e7c2d28420bb5ec5121cb984edc79b6459c572d1184c9bcb399db40a8dac2 |
+| Keeper Halt (`set_spending_limit` -> `1` stroop) | `keeper` (auth: `keeper` Rule 2) | `SUCCESS` | `c43ba854b5496f4aafaf9a7ede60c87141c7e4e1088990c2ab540e6d6fd9c895` | https://stellar.expert/explorer/testnet/tx/c43ba854b5496f4aafaf9a7ede60c87141c7e4e1088990c2ab540e6d6fd9c895 |
+| Pre-signed Payment B (`2,000,000` stroops, raw `sendTransaction` without re-simulation) | `fee` (auth: `agent` Rule 1) | `FAILED` (`Error(Contract, #3221)`) | `1e968448727acdd196cacbc46a809c7d408ea386dc76641613c7818bfce3b95b` | https://stellar.expert/explorer/testnet/tx/1e968448727acdd196cacbc46a809c7d408ea386dc76641613c7818bfce3b95b |
