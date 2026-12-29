@@ -1,0 +1,128 @@
+{
+  "project": "PegGuard",
+  "network": "stellar:testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "generatedAtIso": "2026-12-29T17:20:48.284Z",
+  "contracts": {
+    "smartAccountWasmHash": "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1",
+    "smartAccountId": "CBOA5D4P5GFEPD66F6L4WSNPCYMAO3LXUOCUHW23RNTSGOY5UDQQLFDN",
+    "smartAccountExplorerUrl": "https://stellar.expert/explorer/testnet/contract/CBOA5D4P5GFEPD66F6L4WSNPCYMAO3LXUOCUHW23RNTSGOY5UDQQLFDN",
+    "ed25519VerifierId": "CAAVTMCBXEIBPR64EAASKFXERVPYFZA2JYP5A3BG6PESWEFUJX5IHKN4",
+    "spendingLimitPolicyId": "CC3CEYQAP6NPNFIYSWL5MVZRCPJZGWX4XO7WDEJOUVGO2FZX5OONYPA5",
+    "xlmSacId": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "reflectorPrimaryOracleId": "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63",
+    "reflectorFallbackOracleId": "CAVLP5DH2GJPZMVO7IJY4CVOD5MWEFTJFVPD2YY2FQXOQHRGHK4D6HLP"
+  },
+  "publicKeys": {
+    "fee": "GCVJ6CCRD6BF7ETGOWMQITPUEMCK53UJOMC4JPP7BKOVXHIBIUNEYGHE",
+    "owner": "GAYSVKCDB5KP3KTEM55WRIDWEQO4WA77NFMB5M7DFWIO55PKSOTLSL4Y",
+    "keeper": "GAGQ262DHQHD4GZOHDT7OHS7O66EWSBE7JUE5FRBRFUWQL53V3JKIB5V",
+    "agent": "GAV477QAAHFBNB2IKC2DDCVM4VLSDDHFI4QKPN5MDKMYRYU23W3RVCWU",
+    "merchant": "GAH4D46ACPU5RBGZHL7H4LC7D2QN4IHSZ7J6MGIGON4G5X7Q6ALZRV5E",
+    "facilitator": "GCHGGCJJKC45Z3DHDP7CM2MUQZG4CA4WYFR7IJEOL6LY5UOXVA7YTUGG"
+  },
+  "oracleSnapshot": {
+    "liveQuote": {
+      "priceUsd14": "10935390906511",
+      "priceUsdFormatted": "$0.109353",
+      "timestampSec": 1798564500,
+      "source": "reflector-cex-dex",
+      "oracleContractId": "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63"
+    },
+    "injectedFaultQuote": {
+      "isMock": true,
+      "mockLabel": "MOCK: +35% XLM/USD price jump fault injection",
+      "priceUsd14": "14762777723789",
+      "priceUsdFormatted": "$0.147627",
+      "timestampSec": 1798564839,
+      "breakerReason": "PRICE_JUMP_UP"
+    }
+  },
+  "budgetSummary": {
+    "initialBudgetUsdFormatted": "$0.500000",
+    "spentUsdFormatted": "$0.010935",
+    "remainingBudgetUsdFormatted": "$0.489064",
+    "initialLimitStroops": "45723102",
+    "postPayLimitStroops": "45577919",
+    "haltLimitStroops": "1",
+    "finalSmartAccountBalanceStroops": "249000000",
+    "finalMerchantBalanceStroops": "100004000000"
+  },
+  "transactions": [
+    {
+      "step": "Deploy OZ v0.8.0 Smart Account (Rule 0: owner)",
+      "actor": "fee + owner",
+      "status": "SUCCESS",
+      "txHash": "a08f333b4a0acfec1a2bd30cb7a874518676a32441505b9752985780773e532f",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/a08f333b4a0acfec1a2bd30cb7a874518676a32441505b9752985780773e532f",
+      "details": "Deployed CBOA5D4P5GFEPD66F6L4WSNPCYMAO3LXUOCUHW23RNTSGOY5UDQQLFDN from WASM c514d35ea67e..."
+    },
+    {
+      "step": "Add Rule 1 (agent-xlm + spending_limit policy)",
+      "actor": "owner (Rule 0)",
+      "status": "SUCCESS",
+      "txHash": "5f723809f1fc3771bee877043e0d31cfc991b2e161b83978a490ebd38c347671",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/5f723809f1fc3771bee877043e0d31cfc991b2e161b83978a490ebd38c347671",
+      "details": "Scoped agent signer to CallContract(XLM_SAC) with rolling spending_limit"
+    },
+    {
+      "step": "Add Rule 2 (keeper-limit scoped to policy only)",
+      "actor": "owner (Rule 0)",
+      "status": "SUCCESS",
+      "txHash": "cde1e11cf28a16ae4d5e75eea7d71d7a079579b58ff121bf856e8f96f58a21a3",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/cde1e11cf28a16ae4d5e75eea7d71d7a079579b58ff121bf856e8f96f58a21a3",
+      "details": "Scoped keeper signer strictly to CallContract(SPENDING_LIMIT_POLICY)"
+    },
+    {
+      "step": "Fund Smart Account with 25.0 XLM",
+      "actor": "fee",
+      "status": "SUCCESS",
+      "txHash": "9ed3dd1ba91e72f376f16e150dd9a5b536c36b22f4d3c48638bd1f5a28a29a0e",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/9ed3dd1ba91e72f376f16e150dd9a5b536c36b22f4d3c48638bd1f5a28a29a0e",
+      "details": "Transferred 25.0000000 XLM to smart account"
+    },
+    {
+      "step": "Keeper Set Initial USD-Priced XLM Limit",
+      "actor": "keeper (Rule 2)",
+      "status": "SUCCESS",
+      "txHash": "48556cec28876d464a4bb685bbbfb655c74c6908737663b6233ef5eb689107ea",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/48556cec28876d464a4bb685bbbfb655c74c6908737663b6233ef5eb689107ea",
+      "details": "Priced $0.50 budget @ $0.109353/XLM => 45723102 stroops"
+    },
+    {
+      "step": "x402 Payment A (GET /api/intel, 0.1 XLM)",
+      "actor": "agent (Rule 1) + x402 facilitator",
+      "status": "SUCCESS",
+      "txHash": "4786f72b0408433e57941423bbac65b95112e6dc2b52dfd8ee76468dd94131fe",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/4786f72b0408433e57941423bbac65b95112e6dc2b52dfd8ee76468dd94131fe",
+      "details": "Settled 1000000 stroops via HTTP 402 (in-process facilitator)"
+    },
+    {
+      "step": "Keeper Re-Price Limit After x402 Payment A",
+      "actor": "keeper (Rule 2)",
+      "status": "SUCCESS",
+      "txHash": "097be0c63610a67af4c9ffb52f55594294839914b489d1c7180444c7f14758c5",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/097be0c63610a67af4c9ffb52f55594294839914b489d1c7180444c7f14758c5",
+      "details": "Updated spending_limit to 45577919 stroops"
+    },
+    {
+      "step": "Keeper Circuit-Breaker Halt ([MOCK] +35% Price Fault)",
+      "actor": "keeper (Rule 2, separate source account)",
+      "status": "SUCCESS",
+      "txHash": "a79a866e32a6a782f65577bced50049922a99d4f70aeb439ad5856bca6178cd6",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/a79a866e32a6a782f65577bced50049922a99d4f70aeb439ad5856bca6178cd6",
+      "details": "MOCK: +35% XLM/USD price jump fault injection tripped PRICE_JUMP_UP; lowered on-chain spending_limit to 1 stroop",
+      "isMockFault": true
+    },
+    {
+      "step": "Pre-Signed Payment B Raw Broadcast (0.2 XLM, No Re-Simulation)",
+      "actor": "fee + agent (Rule 1)",
+      "status": "FAILED",
+      "txHash": "3d85b68c66022cd884d882de4a3f43dc96b440a6f7c3975be7dac6f7cd492594",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/3d85b68c66022cd884d882de4a3f43dc96b440a6f7c3975be7dac6f7cd492594",
+      "details": "Rejected on-chain by spending_limit policy with Error(Contract, #3221); XLM balances unchanged",
+      "contractErrorCode": 3221
+    }
+  ]
+}

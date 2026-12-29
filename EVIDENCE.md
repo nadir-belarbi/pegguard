@@ -50,3 +50,21 @@ All transactions and contracts below were executed live on Stellar Testnet (`Tes
 |---|---|---|---|---|
 | Keeper Restore Limit (`set_spending_limit` -> `10,000,000` stroops) | `keeper` (Rule 2) | `SUCCESS` | `26875197eee887a6690d96535c80c76a504bd465e51f161796712ec8b800e933` | https://stellar.expert/explorer/testnet/tx/26875197eee887a6690d96535c80c76a504bd465e51f161796712ec8b800e933 |
 | x402 `GET /api/intel` Settlement (`1,000,000` stroops = 0.1 XLM from smart account to merchant) | In-process `@x402/stellar` facilitator (`facilitator` fee payer, `agent` Rule 1 auth) | `SUCCESS` | `2cac1dda3a4e7cdac9411e522484089378cba4f4ec7824b4569e200b6e9abbff` | https://stellar.expert/explorer/testnet/tx/2cac1dda3a4e7cdac9411e522484089378cba4f4ec7824b4569e200b6e9abbff |
+
+## Phase 2 — Integrated Live Demo (`npm run demo` -> `docs/TESTNET_PROOF.json`)
+
+- **Fresh Smart Account Deployed:** `CBOA5D4P5GFEPD66F6L4WSNPCYMAO3LXUOCUHW23RNTSGOY5UDQQLFDN` (https://stellar.expert/explorer/testnet/contract/CBOA5D4P5GFEPD66F6L4WSNPCYMAO3LXUOCUHW23RNTSGOY5UDQQLFDN)
+- **Live Reflector SEP-40 Quote:** `$0.109353` (`10935390906511` 14-dec units from `CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63` @ `1798564500`)
+- **Injected `[MOCK]` Fault Quote:** `MOCK: +35% XLM/USD price jump fault injection` (`$0.147627`, `14762777723789` 14-dec units -> tripped `PRICE_JUMP_UP`)
+
+| # | Step | Actor | Status | Tx Hash | Stellar Expert Link |
+|---|---|---|---|---|---|
+| 1 | Deploy OZ v0.8.0 Smart Account (Rule 0: owner) | `fee + owner` | `SUCCESS` | `a08f333b4a0acfec1a2bd30cb7a874518676a32441505b9752985780773e532f` | https://stellar.expert/explorer/testnet/tx/a08f333b4a0acfec1a2bd30cb7a874518676a32441505b9752985780773e532f |
+| 2 | Add Rule 1 (`agent-xlm` + `spending_limit`) | `owner (Rule 0)` | `SUCCESS` | `5f723809f1fc3771bee877043e0d31cfc991b2e161b83978a490ebd38c347671` | https://stellar.expert/explorer/testnet/tx/5f723809f1fc3771bee877043e0d31cfc991b2e161b83978a490ebd38c347671 |
+| 3 | Add Rule 2 (`keeper-limit` scoped to policy only) | `owner (Rule 0)` | `SUCCESS` | `cde1e11cf28a16ae4d5e75eea7d71d7a079579b58ff121bf856e8f96f58a21a3` | https://stellar.expert/explorer/testnet/tx/cde1e11cf28a16ae4d5e75eea7d71d7a079579b58ff121bf856e8f96f58a21a3 |
+| 4 | Fund Smart Account with `25.0 XLM` | `fee` | `SUCCESS` | `9ed3dd1ba91e72f376f16e150dd9a5b536c36b22f4d3c48638bd1f5a28a29a0e` | https://stellar.expert/explorer/testnet/tx/9ed3dd1ba91e72f376f16e150dd9a5b536c36b22f4d3c48638bd1f5a28a29a0e |
+| 5 | Keeper Set Initial USD-Priced XLM Limit (`45,723,102` stroops) | `keeper (Rule 2)` | `SUCCESS` | `48556cec28876d464a4bb685bbbfb655c74c6908737663b6233ef5eb689107ea` | https://stellar.expert/explorer/testnet/tx/48556cec28876d464a4bb685bbbfb655c74c6908737663b6233ef5eb689107ea |
+| 6 | x402 Payment A (`GET /api/intel`, `1,000,000` stroops = `0.1 XLM`) | `agent (Rule 1) + x402 facilitator` | `SUCCESS` | `4786f72b0408433e57941423bbac65b95112e6dc2b52dfd8ee76468dd94131fe` | https://stellar.expert/explorer/testnet/tx/4786f72b0408433e57941423bbac65b95112e6dc2b52dfd8ee76468dd94131fe |
+| 7 | Keeper Re-Price Limit After Payment A (`45,577,919` stroops) | `keeper (Rule 2)` | `SUCCESS` | `097be0c63610a67af4c9ffb52f55594294839914b489d1c7180444c7f14758c5` | https://stellar.expert/explorer/testnet/tx/097be0c63610a67af4c9ffb52f55594294839914b489d1c7180444c7f14758c5 |
+| 8 | Keeper Circuit-Breaker Halt (`[MOCK]` `+35%` Price Fault -> `1` stroop) | `keeper (Rule 2)` | `SUCCESS` | `a79a866e32a6a782f65577bced50049922a99d4f70aeb439ad5856bca6178cd6` | https://stellar.expert/explorer/testnet/tx/a79a866e32a6a782f65577bced50049922a99d4f70aeb439ad5856bca6178cd6 |
+| 9 | Pre-Signed Payment B Raw Broadcast (`2,000,000` stroops, No Re-Simulation) | `fee + agent (Rule 1)` | `FAILED` (`#3221`) | `3d85b68c66022cd884d882de4a3f43dc96b440a6f7c3975be7dac6f7cd492594` | https://stellar.expert/explorer/testnet/tx/3d85b68c66022cd884d882de4a3f43dc96b440a6f7c3975be7dac6f7cd492594 |
