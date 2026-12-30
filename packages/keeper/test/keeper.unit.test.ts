@@ -636,3 +636,111 @@ describe('Rolling-window (17,280-ledger) expiry headroom regression tests (cumul
     expect(chain.limitStroops).toBe(HALT_LIMIT_STROOPS);
   });
 });
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+describe('Residual security & state invariants (direct-payment bypass & keeper restart persistence)', () => {
+  const baseNowSec = 1_800_000_000;
+  const smartAccountId = 'CSMARTACCOUNT';
+
+  it('reconciles direct XLM SAC bypass transfers (no immediate limit amplification & no post-expiry double-spend)', async () => {
+    const chain = new InMemoryChainHarness(100_000_000n, 0n);
+    chain.currentLedger = 1_000;
+    let currentQuote: OracleQuote | null = makeQuote({
+      priceUsd14: parseUsdToUsd14('0.10'),
+      timestampSec: baseNowSec,
+    });
+    const oracle: IOracleReader = {
+      readXlmUsdQuote: async () => currentQuote,
+    };
+    const budget = new UsdBudgetTracker(parseUsdToUsd14('1.00'));
+    const keeper = new PegGuardKeeper({ chain, smartAccountId, oracle, budget });
+
+    await keeper.tick(baseNowSec);
+    expect(chain.limitStroops).toBe(100_000_000n); // $1.00 / $0.10 = 10 XLM
+
+    // Compromised agent executes a DIRECT 4.0 XLM transfer at ledger 1_000 bypassing packages/pay/
+    // (keeper.recordConfirmedPayment is NEVER called).
+    chain.spentInWindowStroops = 40_000_000n;
+    chain.spendingHistory = [{ amountStroops: 40_000_000n, ledgerSequence: 1_000 }];
+
+    // Mode 1(a): Immediate amplification check — next tick MUST deduct bypassed $0.40, NOT raise limit to 14 XLM!
+    chain.currentLedger = 1_001;
+    currentQuote = makeQuote({
+      priceUsd14: parseUsdToUsd14('0.10'),
+      timestampSec: baseNowSec + 5,
+    });
+    const tickAfterBypass = await keeper.tick(baseNowSec + 5);
+    expect(tickAfterBypass.budget.remainingBudgetUsd14).toBe(parseUsdToUsd14('0.60'));
+    expect(chain.limitStroops).toBe(100_000_000n); // 4 XLM active + 6 XLM remaining = 10 XLM (NOT 14 XLM!)
+
+    // Mode 1(b): Post-expiry double-spend check — after 17,280 ledgers, bypassed spend expires;
+    // remaining USD MUST stay $0.60 and keeper MUST tighten limit to 6 XLM (NOT allow spending $1.00 again!).
+    chain.currentLedger = 18_280;
+    currentQuote = makeQuote({
+      priceUsd14: parseUsdToUsd14('0.10'),
+      timestampSec: baseNowSec + 86_400,
+    });
+    const tickAfterExpiry = await keeper.tick(baseNowSec + 86_405);
+    expect(tickAfterExpiry.onChainSpentStroops).toBe(0n);
+    expect(tickAfterExpiry.budget.remainingBudgetUsd14).toBe(parseUsdToUsd14('0.60'));
+    expect(chain.limitStroops).toBe(60_000_000n);
+  });
+
+  it('persists remaining USD and seen on-chain spend history across keeper process restarts', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pegguard-state-test-'));
+    const stateFilePath = path.join(tmpDir, '.pegguard-state.json');
+
+    try {
+      const chain = new InMemoryChainHarness(100_000_000n, 0n);
+      chain.currentLedger = 1_000;
+      let currentQuote: OracleQuote | null = makeQuote({
+        priceUsd14: parseUsdToUsd14('0.10'),
+        timestampSec: baseNowSec,
+      });
+      const oracle: IOracleReader = {
+        readXlmUsdQuote: async () => currentQuote,
+      };
+
+      const keeper1 = new PegGuardKeeper({
+        chain,
+        smartAccountId,
+        oracle,
+        budget: new UsdBudgetTracker(parseUsdToUsd14('1.00')),
+        stateFilePath,
+      });
+      await keeper1.tick(baseNowSec);
+
+      // Agent pays 3.0 XLM ($0.30) at ledger 1_000 through x402
+      keeper1.recordConfirmedPayment(30_000_000n, 'pay-before-restart', baseNowSec + 5, 1_000);
+      chain.spentInWindowStroops = 30_000_000n;
+      chain.spendingHistory = [{ amountStroops: 30_000_000n, ledgerSequence: 1_000 }];
+      await keeper1.tick(baseNowSec + 10);
+      expect(fs.existsSync(stateFilePath)).toBe(true);
+
+      // Simulate keeper process restart: brand-new budget & keeper instance reading same stateFilePath
+      const keeper2 = new PegGuardKeeper({
+        chain,
+        smartAccountId,
+        oracle,
+        budget: new UsdBudgetTracker(parseUsdToUsd14('1.00')),
+        stateFilePath,
+      });
+
+      // Advance past 17,280-ledger window -> must retain $0.70 remaining USD without double-deducting the 3 XLM entry
+      chain.currentLedger = 18_280;
+      currentQuote = makeQuote({
+        priceUsd14: parseUsdToUsd14('0.10'),
+        timestampSec: baseNowSec + 86_400,
+      });
+      const restartedTick = await keeper2.tick(baseNowSec + 86_405);
+      expect(restartedTick.onChainSpentStroops).toBe(0n);
+      expect(restartedTick.budget.remainingBudgetUsd14).toBe(parseUsdToUsd14('0.70'));
+      expect(chain.limitStroops).toBe(70_000_000n);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});

@@ -228,4 +228,10 @@ export class UsdBudgetTracker {
       lastPriceUsd14: this.lastPriceUsd14,
     };
   }
+
+  public restoreState(remainingUsd14: bigint, spentUsd14: bigint, lastPriceUsd14: bigint | null): void {
+    this.remainingBudgetUsd14 = remainingUsd14;
+    this.spentUsd14 = spentUsd14;
+    this.lastPriceUsd14 = lastPriceUsd14;
+  }
 }

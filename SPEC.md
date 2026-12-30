@@ -1,4 +1,4 @@
-/goal Build PegGuard in c:\dev\orbit until finished and verified. This is the only spec;
+/goal Build PegGuard in <repo-root> until finished and verified. This is the only spec;
 ignore all earlier instructions and any SafeCircle files.
 
 FIRST: Save this whole message to SPEC.md. Run git init. Before the first git add, put
@@ -21,8 +21,8 @@ HARD RULES
   version in VERIFIED.md.
 - Never claim success without test output or a tx hash. Label every mock. Never skip or fake
   a test.
-- Work strictly inside c:\dev\orbit; no global installs (npm -g, cargo install, rustup/PATH
-  changes) and no changes outside c:\dev\orbit.
+- Work strictly inside <repo-root>; no global installs (npm -g, cargo install, rustup/PATH
+  changes) and no changes outside <repo-root>.
 - Don't push, publish or submit without my OK.
 
 ACCOUNTS AND SECRETS
@@ -83,7 +83,7 @@ TESTS
 
 OUTPUT
 - Verify `npm ci && npm run demo`, `npm test`, and `npm run test:testnet` from a clean copy
-  inside gitignored `c:\dev\orbit\.tmp-clean` (without .env or .pegguard-wallets.json), then
+  inside gitignored `<repo-root>/.tmp-clean` (without .env or .pegguard-wallets.json), then
   delete `.tmp-clean` before the final commit.
 - README.md and AGENTS.md: startup, on-chain vs off-chain table, contract IDs, tx hashes,
   mocks, limitations, AI-use disclosure.

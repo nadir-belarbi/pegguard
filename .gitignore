@@ -1,5 +1,6 @@
 .env
 .pegguard-wallets.json
+.pegguard-state.json
 node_modules/
 dist/
 target/
