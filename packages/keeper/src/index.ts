@@ -1,6 +1,7 @@
 export { DEFAULT_BREAKER_CONFIG, evaluateBreaker } from './breaker.js';
 export {
   UsdBudgetTracker,
+  computeActiveSpentInWindow,
   formatStroopsToXlm,
   formatUsd14,
   parseUsdToUsd14,

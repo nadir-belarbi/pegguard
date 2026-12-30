@@ -15,13 +15,16 @@ export async function readSpendingLimitState(
   contextRuleId: number = AGENT_RULE_ID,
   networkPassphrase: string = STELLAR_TESTNET_PASSPHRASE,
 ): Promise<OnChainSpendingLimitState> {
-  const retval = await simulateReadScVal(
-    server,
-    SPENDING_LIMIT_POLICY_ID,
-    'get_spending_limit_data',
-    [xdr.ScVal.scvU32(contextRuleId), Address.fromString(smartAccountId).toScVal()],
-    networkPassphrase,
-  );
+  const [retval, latestLedger] = await Promise.all([
+    simulateReadScVal(
+      server,
+      SPENDING_LIMIT_POLICY_ID,
+      'get_spending_limit_data',
+      [xdr.ScVal.scvU32(contextRuleId), Address.fromString(smartAccountId).toScVal()],
+      networkPassphrase,
+    ),
+    server.getLatestLedger(),
+  ]);
   const raw = scValToNative(retval) as Record<string, unknown>;
   const histRaw = (raw.spending_history as Array<Record<string, unknown>>) || [];
 
@@ -33,6 +36,7 @@ export async function readSpendingLimitState(
       amountStroops: BigInt(item.amount as bigint | string | number),
       ledgerSequence: Number(item.ledger_sequence),
     })),
+    currentLedger: latestLedger.sequence,
   };
 }
 

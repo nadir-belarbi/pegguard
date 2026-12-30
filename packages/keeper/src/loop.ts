@@ -9,7 +9,7 @@ import {
   type PaymentUsdRecord,
 } from '@pegguard/shared';
 import { DEFAULT_BREAKER_CONFIG, evaluateBreaker } from './breaker.js';
-import { UsdBudgetTracker } from './budget.js';
+import { UsdBudgetTracker, computeActiveSpentInWindow } from './budget.js';
 
 export interface PegGuardKeeperOptions {
   chain: IChainClient;
@@ -63,6 +63,7 @@ export class PegGuardKeeper {
     amountStroops: bigint,
     txHash?: string,
     timestampSec?: number,
+    ledgerSequence?: number,
   ): PaymentUsdRecord {
     if (this.lastHealthyPriceUsd14 === null || this.lastHealthyPriceUsd14 <= 0n) {
       throw new Error('Cannot record payment before an initial healthy oracle price is observed');
@@ -72,17 +73,20 @@ export class PegGuardKeeper {
       this.lastHealthyPriceUsd14,
       txHash,
       timestampSec,
+      ledgerSequence,
     );
   }
 
-  public async tick(nowSec?: number): Promise<KeeperTickResult> {
+  public async tick(nowSec?: number, currentLedger?: number): Promise<KeeperTickResult> {
     const now = nowSec ?? Math.floor(Date.now() / 1000);
     const onChainState = await this.chain.getSpendingLimitState(
       this.smartAccountId,
       this.agentRuleId,
     );
     const previousLimit = onChainState.spendingLimitStroops;
-    const onChainSpent = onChainState.cachedTotalSpentStroops;
+    // Prune spends whose ledger_sequence <= current_ledger.saturating_sub(period_ledgers)
+    // so proactive keeper ticks tighten spending_limit as soon as old spends leave the window.
+    const onChainSpent = computeActiveSpentInWindow(onChainState, currentLedger);
 
     const quote = await this.oracle.readXlmUsdQuote(now);
     const decision = evaluateBreaker(

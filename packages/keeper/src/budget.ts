@@ -1,12 +1,46 @@
 import {
   type BudgetSnapshot,
   HALT_LIMIT_STROOPS,
+  type OnChainSpendingLimitState,
   type PaymentUsdRecord,
   STROOPS_PER_XLM,
   USD_DECIMALS,
   USD_UNIT_SCALE,
   XLM_DECIMALS,
 } from '@pegguard/shared';
+
+/**
+ * Computes the active (non-expired) XLM spend inside OpenZeppelin v0.8.0's rolling
+ * `period_ledgers` window. Mirrors the exact cutoff semantics of on-chain
+ * `cleanup_old_entries`: entries with `ledger_sequence <= current_ledger.saturating_sub(period_ledgers)`
+ * will be evicted on the next `enforce()` call even before `get_spending_limit_data` updates
+ * `cached_total_spent`.
+ *
+ * Strictly returns a value in `[0n, cachedTotalSpentStroops]`. Never raises remaining USD.
+ */
+export function computeActiveSpentInWindow(
+  state: OnChainSpendingLimitState,
+  currentLedger?: number,
+): bigint {
+  const effectiveLedger = currentLedger ?? state.currentLedger;
+  if (effectiveLedger === undefined || state.spendingHistory.length === 0) {
+    return state.cachedTotalSpentStroops;
+  }
+
+  const cutoffLedger =
+    effectiveLedger > state.periodLedgers ? effectiveLedger - state.periodLedgers : 0;
+
+  let expiredStroops = 0n;
+  for (const entry of state.spendingHistory) {
+    if (entry.ledgerSequence <= cutoffLedger) {
+      expiredStroops += entry.amountStroops;
+    }
+  }
+
+  return state.cachedTotalSpentStroops > expiredStroops
+    ? state.cachedTotalSpentStroops - expiredStroops
+    : 0n;
+}
 
 const DECIMAL_USD_PATTERN = /^\d+(?:\.\d+)?$/;
 
@@ -76,9 +110,11 @@ export function formatStroopsToXlm(stroops: bigint): string {
 }
 
 /**
- * Tracks an off-chain USD budget across XLM payments using 14-decimal bigint math.
- * Each payment deducts USD at the price observed when that payment settled,
- * and remaining USD is converted into an on-chain rolling XLM spending_limit.
+ * Tracks a **cumulative lifetime USD budget** across XLM payments using 14-decimal
+ * bigint math. Expired spends leaving the on-chain 17,280-ledger rolling window
+ * NEVER restore `remainingBudgetUsd14`. Each payment deducts USD at the price
+ * observed when that payment settled, and remaining USD is converted into an
+ * on-chain rolling XLM `spending_limit`.
  */
 export class UsdBudgetTracker {
   private readonly initialBudgetUsd14: bigint;
@@ -102,6 +138,7 @@ export class UsdBudgetTracker {
     priceUsd14: bigint,
     txHash?: string,
     timestampSec?: number,
+    ledgerSequence?: number,
   ): PaymentUsdRecord {
     if (amountStroops < 0n) {
       throw new RangeError(
@@ -128,10 +165,31 @@ export class UsdBudgetTracker {
       spentUsd14: paymentSpentUsd14,
       ...(txHash !== undefined ? { txHash } : {}),
       timestampSec: timestampSec ?? Math.floor(Date.now() / 1000),
+      ...(ledgerSequence !== undefined ? { ledgerSequence } : {}),
     };
     this.payments.push(record);
 
     return { ...record };
+  }
+
+  /**
+   * Returns the sum of locally recorded payment stroops still inside the
+   * rolling window (entries with `ledgerSequence > cutoffLedger`).
+   * Does NOT modify `remainingBudgetUsd14` (cumulative lifetime USD cap).
+   */
+  public getActiveTrackedSpentStroops(
+    currentLedger: number,
+    periodLedgers: number,
+  ): bigint {
+    const cutoffLedger =
+      currentLedger > periodLedgers ? currentLedger - periodLedgers : 0;
+    let activeStroops = 0n;
+    for (const payment of this.payments) {
+      if (payment.ledgerSequence !== undefined && payment.ledgerSequence > cutoffLedger) {
+        activeStroops += payment.amountStroops;
+      }
+    }
+    return activeStroops;
   }
 
   /**

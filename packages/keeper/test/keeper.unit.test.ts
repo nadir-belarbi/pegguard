@@ -279,6 +279,8 @@ import { PegGuardKeeper } from '../src/loop.js';
 class InMemoryChainHarness implements IChainClient {
   public limitStroops: bigint;
   public spentInWindowStroops: bigint;
+  public spendingHistory: Array<{ amountStroops: bigint; ledgerSequence: number }> = [];
+  public currentLedger?: number;
   public readonly setLimitCalls: bigint[] = [];
 
   constructor(initialLimitStroops: bigint, spentInWindowStroops: bigint = 0n) {
@@ -314,7 +316,8 @@ class InMemoryChainHarness implements IChainClient {
       spendingLimitStroops: this.limitStroops,
       periodLedgers: DEFAULT_PERIOD_LEDGERS,
       cachedTotalSpentStroops: this.spentInWindowStroops,
-      spendingHistory: [],
+      spendingHistory: this.spendingHistory.map((entry) => ({ ...entry })),
+      ...(this.currentLedger !== undefined ? { currentLedger: this.currentLedger } : {}),
     };
   }
 
@@ -519,5 +522,117 @@ describe('PegGuardKeeper end-to-end SPEC required unit tests (Tests 1, 2, 3)', (
     expect(missingTick.decision.tripped).toBe(true);
     expect(missingTick.decision.reason).toBe('MISSING_PRICE');
     expect(chain.limitStroops).toBe(1n);
+  });
+});
+
+describe('Rolling-window (17,280-ledger) expiry headroom regression tests (cumulative lifetime USD cap)', () => {
+  const baseNowSec = 1_800_000_000;
+  const smartAccountId = 'CSMARTACCOUNT';
+
+  it('prunes expired spends past 17,280 ledgers and proactively lowers spending_limit so headroom never overshoots remaining USD', async () => {
+    // $1.00 cumulative lifetime USD budget; XLM = $0.10 => 10 XLM initial limit
+    const chain = new InMemoryChainHarness(100_000_000n, 0n);
+    chain.currentLedger = 1_000;
+    let currentQuote: OracleQuote | null = makeQuote({
+      priceUsd14: parseUsdToUsd14('0.10'),
+      timestampSec: baseNowSec,
+    });
+    const oracle: IOracleReader = {
+      readXlmUsdQuote: async () => currentQuote,
+    };
+    const budget = new UsdBudgetTracker(parseUsdToUsd14('1.00'));
+    const keeper = new PegGuardKeeper({ chain, smartAccountId, oracle, budget });
+
+    await keeper.tick(baseNowSec);
+    expect(chain.limitStroops).toBe(100_000_000n);
+
+    // At ledger 1_000, agent spends 5.0 XLM ($0.50). Remaining cumulative USD = $0.50.
+    // On-chain policy stores spendingHistory = [{ 50_000_000n, ledgerSequence: 1_000 }]
+    // and cachedTotalSpentStroops = 50_000_000n (not cleaned up until next enforce()).
+    keeper.recordConfirmedPayment(50_000_000n, 'pay-ledger-1000', baseNowSec + 5);
+    chain.spentInWindowStroops = 50_000_000n;
+    chain.spendingHistory = [{ amountStroops: 50_000_000n, ledgerSequence: 1_000 }];
+
+    // Still inside window (ledger 18_279 => cutoff = 18_279 - 17_280 = 999 < 1_000): spend is STILL active
+    chain.currentLedger = 18_279;
+    currentQuote = makeQuote({
+      priceUsd14: parseUsdToUsd14('0.10'),
+      timestampSec: baseNowSec + 86_390,
+    });
+    const inWindowTick = await keeper.tick(baseNowSec + 86_395);
+    expect(inWindowTick.onChainSpentStroops).toBe(50_000_000n);
+    expect(chain.limitStroops).toBe(100_000_000n); // 5 XLM active + 5 XLM remaining
+
+    // Advance 1 ledger to 18_280 => cutoff = 18_280 - 17_280 = 1_000.
+    // OZ v0.8.0 cleanup_old_entries evicts ledger_sequence <= cutoff_ledger on next transfer,
+    // even though get_spending_limit_data still reports stale cached_total_spent = 50_000_000!
+    chain.currentLedger = 18_280;
+    currentQuote = makeQuote({
+      priceUsd14: parseUsdToUsd14('0.10'),
+      timestampSec: baseNowSec + 86_400,
+    });
+    const postExpiryTick = await keeper.tick(baseNowSec + 86_405);
+
+    // Cumulative lifetime USD cap: expired spend MUST NEVER restore remaining USD
+    expect(postExpiryTick.budget.remainingBudgetUsd14).toBe(parseUsdToUsd14('0.50'));
+    // Active on-chain spend in window is now 0, so keeper MUST proactively tighten limit to 5.0 XLM (50_000_000 stroops)
+    expect(postExpiryTick.onChainSpentStroops).toBe(0n);
+    expect(postExpiryTick.computedTargetLimitStroops).toBe(50_000_000n);
+    expect(postExpiryTick.limitChangedOnChain).toBe(true);
+    expect(chain.limitStroops).toBe(50_000_000n);
+    // Effective headroom = limit - activeSpent = 50_000_000n (exact $0.50 / $0.10), NOT 100_000_000n ($1.00)!
+    expect(chain.limitStroops - postExpiryTick.onChainSpentStroops).toBe(50_000_000n);
+  });
+
+  it('handles partial window expiry with XLM appreciation and never loosens limit on bad oracle data', async () => {
+    const chain = new InMemoryChainHarness(100_000_000n, 0n);
+    chain.currentLedger = 1_000;
+    let currentQuote: OracleQuote | null = makeQuote({
+      priceUsd14: parseUsdToUsd14('0.10'),
+      timestampSec: baseNowSec,
+    });
+    const oracle: IOracleReader = {
+      readXlmUsdQuote: async () => currentQuote,
+    };
+    const budget = new UsdBudgetTracker(parseUsdToUsd14('1.00'));
+    const keeper = new PegGuardKeeper({ chain, smartAccountId, oracle, budget });
+
+    await keeper.tick(baseNowSec);
+
+    // Two payments at $0.10: 3.0 XLM at ledger 1_000 ($0.30) and 2.0 XLM at ledger 10_000 ($0.20) => $0.50 remaining
+    keeper.recordConfirmedPayment(30_000_000n, 'pay-1', baseNowSec + 5);
+    keeper.recordConfirmedPayment(20_000_000n, 'pay-2', baseNowSec + 45_000);
+    chain.spentInWindowStroops = 50_000_000n;
+    chain.spendingHistory = [
+      { amountStroops: 30_000_000n, ledgerSequence: 1_000 },
+      { amountStroops: 20_000_000n, ledgerSequence: 10_000 },
+    ];
+
+    // At ledger 18_281 (cutoff = 1_001), pay-1 expired while pay-2 is still active; XLM rose +10% to $0.11
+    chain.currentLedger = 18_281;
+    currentQuote = makeQuote({
+      priceUsd14: parseUsdToUsd14('0.11'),
+      timestampSec: baseNowSec + 86_405,
+    });
+    const partialExpiryTick = await keeper.tick(baseNowSec + 86_410);
+
+    expect(partialExpiryTick.budget.remainingBudgetUsd14).toBe(parseUsdToUsd14('0.50'));
+    expect(partialExpiryTick.onChainSpentStroops).toBe(20_000_000n);
+    // floor($0.50 / $0.11) = floor(50_000_000_000_000 * 10_000_000 / 11_000_000_000_000) = 45_454_545 stroops
+    // target = 20_000_000 + 45_454_545 = 65_454_545 stroops (NOT 95_454_545)
+    expect(partialExpiryTick.computedTargetLimitStroops).toBe(65_454_545n);
+    expect(chain.limitStroops).toBe(65_454_545n);
+
+    // Now even as pay-2 also expires at ledger 27_280, a stale oracle MUST halt to 1 stroop and never restore USD
+    chain.currentLedger = 27_280;
+    currentQuote = makeQuote({
+      priceUsd14: parseUsdToUsd14('0.11'),
+      timestampSec: baseNowSec + 86_405, // stale vs now
+    });
+    const staleAfterExpiry = await keeper.tick(baseNowSec + 130_000);
+    expect(staleAfterExpiry.decision.tripped).toBe(true);
+    expect(staleAfterExpiry.decision.reason).toBe('STALE_PRICE');
+    expect(staleAfterExpiry.budget.remainingBudgetUsd14).toBe(parseUsdToUsd14('0.50'));
+    expect(chain.limitStroops).toBe(HALT_LIMIT_STROOPS);
   });
 });

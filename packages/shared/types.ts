@@ -80,6 +80,8 @@ export interface OnChainSpendingLimitState {
   periodLedgers: number;
   cachedTotalSpentStroops: bigint;
   spendingHistory: SpendingHistoryItem[];
+  /** Latest network ledger sequence observed when reading policy state */
+  currentLedger?: number;
 }
 
 export interface PreparedPaymentTx {
@@ -200,8 +202,14 @@ export interface PaymentUsdRecord {
   spentUsd14: bigint;
   txHash?: string;
   timestampSec: number;
+  /** Optional ledger sequence when this payment settled on-chain */
+  ledgerSequence?: number;
 }
 
+/**
+ * PegGuard tracks a cumulative lifetime USD budget (expired on-chain spends
+ * never restore remainingBudgetUsd14).
+ */
 export interface BudgetSnapshot {
   initialBudgetUsd14: bigint;
   remainingBudgetUsd14: bigint;

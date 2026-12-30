@@ -151,7 +151,7 @@ export async function runPegGuardDemo(
       status: 'SUCCESS',
       txHash: initialTick.submittedTx.txHash,
       explorerUrl: initialTick.submittedTx.explorerUrl,
-      details: `Priced $${INITIAL_USD_BUDGET} budget @ $${formatUsd14(liveQuote.priceUsd14)}/XLM => ${initialLimitStroops} stroops`,
+      details: `Priced $${INITIAL_USD_BUDGET} (remUsd14=${initialTick.budget.remainingBudgetUsd14}) @ priceUsd14=${liveQuote.priceUsd14} (ts=${liveQuote.timestampSec}, spentInWindow=${initialTick.onChainSpentStroops}) => ${initialLimitStroops} stroops`,
     });
   }
 
@@ -207,8 +207,9 @@ export async function runPegGuardDemo(
     const payRecord = keeper.recordConfirmedPayment(X402_PAYMENT_A_STROOPS, x402Receipt.txHash);
     const postPayTick = await keeper.tick();
     postPayLimitStroops = postPayTick.computedTargetLimitStroops;
+    const postPayQuote = postPayTick.decision.quote;
     console.log(
-      `      Recorded spend $${formatUsd14(payRecord.spentUsd14)}; remaining budget $${formatUsd14(postPayTick.budget.remainingBudgetUsd14)}`,
+      `      Recorded spend $${formatUsd14(payRecord.spentUsd14)} (${payRecord.spentUsd14} USD14); remaining $${formatUsd14(postPayTick.budget.remainingBudgetUsd14)} (${postPayTick.budget.remainingBudgetUsd14} USD14); activeSpentInWindow=${postPayTick.onChainSpentStroops}; postPayPrice=${postPayQuote ? postPayQuote.priceUsd14.toString() : 'N/A'} (ts=${postPayQuote ? postPayQuote.timestampSec : 'N/A'}); targetLimit=${postPayLimitStroops}`,
     );
     if (postPayTick.submittedTx) {
       steps.push({
@@ -217,7 +218,7 @@ export async function runPegGuardDemo(
         status: 'SUCCESS',
         txHash: postPayTick.submittedTx.txHash,
         explorerUrl: postPayTick.submittedTx.explorerUrl,
-        details: `Updated spending_limit to ${postPayLimitStroops} stroops`,
+        details: `remUsd14=${postPayTick.budget.remainingBudgetUsd14}, priceUsd14=${postPayQuote ? postPayQuote.priceUsd14.toString() : 'N/A'} (ts=${postPayQuote ? postPayQuote.timestampSec : 'N/A'}), spentInWindow=${postPayTick.onChainSpentStroops} => ${postPayLimitStroops} stroops`,
       });
     }
 
